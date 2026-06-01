@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Intelligent Task Orchestrator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&display=swap" rel="stylesheet" />
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0d0e14;--surface:#14151f;--surface2:#1c1d2b;--surface3:#23253a;
+  --border:#2a2c42;--border2:#363855;
+  --text:#f0f0f8;--text2:#9597b8;--text3:#5d5f80;
+  --accent:#7c6af7;--accent2:#5b4fd4;--accent-glow:rgba(124,106,247,0.18);
+  --teal:#3ecfb2;--teal-glow:rgba(62,207,178,0.15);
+  --amber:#f5a623;--amber-glow:rgba(245,166,35,0.15);
+  --red:#f05c6c;--red-glow:rgba(240,92,108,0.15);
+  --green:#4ade80;--green-glow:rgba(74,222,128,0.12);
+  --font-head:'Syne',sans-serif;
+  --font-body:'DM Sans',sans-serif;
+  --r:10px;--r2:14px;--r3:20px;
+  --shadow:0 4px 24px rgba(0,0,0,0.4);
+}
+body{font-family:var(--font-body);background:var(--bg);color:var(--text);min-height:100vh;font-size:14px;line-height:1.6;}
+h1,h2,h3,h4{font-family:var(--font-head);}
+
+/* SCROLLBAR */
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:99px}
+
+/* APP LAYOUT */
+.app{display:flex;flex-direction:column;min-height:100vh}
+.topbar{
+  display:flex;align-items:center;gap:16px;padding:0 28px;height:60px;
+  background:var(--surface);border-bottom:1px solid var(--border);
+  position:sticky;top:0;z-index:100;backdrop-filter:blur(12px);
+}
+.logo{font-family:var(--font-head);font-weight:800;font-size:17px;letter-spacing:-0.3px;white-space:nowrap;flex-shrink:0}
+.logo span{color:var(--accent)}
+.topbar-sep{flex:1}
+.btn{
+  display:inline-flex;align-items:center;gap:7px;padding:7px 16px;
+  border-radius:var(--r);border:1px solid var(--border2);background:var(--surface2);
+  color:var(--text);cursor:pointer;font-family:var(--font-body);font-size:13px;font-weight:500;
+  transition:all .18s;white-space:nowrap;
+}
+.btn:hover{background:var(--surface3);border-color:var(--border2);transform:translateY(-1px)}
+.btn:active{transform:translateY(0)}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn-primary:hover{background:var(--accent2);border-color:var(--accent2)}
+.btn-sm{padding:5px 11px;font-size:12px}
+.btn-ghost{background:transparent;border-color:transparent}
+.btn-ghost:hover{background:var(--surface2);border-color:var(--border)}
+.btn-danger{background:transparent;border-color:transparent;color:var(--red)}
+.btn-danger:hover{background:var(--red-glow);border-color:var(--red)}
+
+/* MAIN */
+.main{display:flex;flex:1;overflow:hidden}
+.sidebar{
+  width:260px;flex-shrink:0;background:var(--surface);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;overflow:hidden;
+  transition:width .25s;
+}
+.sidebar.collapsed{width:0;border-right:none}
+.sidebar-inner{min-width:260px;display:flex;flex-direction:column;height:100%;overflow:hidden}
+.sidebar-header{padding:20px 20px 12px;display:flex;align-items:center;justify-content:space-between}
+.sidebar-title{font-family:var(--font-head);font-size:11px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--text3)}
+.project-list{flex:1;overflow-y:auto;padding:0 12px 16px}
+.project-item{
+  display:flex;align-items:center;gap:10px;padding:10px 10px;margin-bottom:3px;
+  border-radius:var(--r);cursor:pointer;transition:all .15s;
+  border:1px solid transparent;
+}
+.project-item:hover{background:var(--surface2);border-color:var(--border)}
+.project-item.active{background:var(--accent-glow);border-color:var(--accent);color:var(--text)}
+.proj-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.proj-name{flex:1;font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.proj-count{font-size:11px;color:var(--text3);background:var(--surface3);padding:1px 7px;border-radius:99px}
+.sidebar-footer{padding:16px}
+.proj-actions{display:flex;gap:4px;opacity:0;transition:opacity .15s}
+.project-item:hover .proj-actions{opacity:1}
+
+/* CONTENT */
+.content{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+.content-header{
+  padding:20px 28px 0;display:flex;align-items:center;gap:16px;flex-shrink:0;flex-wrap:wrap;gap:12px;
+}
+.content-title{font-family:var(--font-head);font-size:22px;font-weight:800;letter-spacing:-0.4px;min-width:0}
+.content-title-wrap{display:flex;align-items:center;gap:12px;flex:1;min-width:0}
+.badge{
+  display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:99px;
+  font-size:11px;font-weight:600;letter-spacing:.3px;text-transform:uppercase;flex-shrink:0;
+}
+.badge-accent{background:var(--accent-glow);color:var(--accent);border:1px solid var(--accent)}
+.empty-state{
+  flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;
+  color:var(--text3);text-align:center;padding:40px;
+}
+.empty-icon{font-size:48px;opacity:.3}
+.empty-title{font-family:var(--font-head);font-size:18px;font-weight:700;color:var(--text2)}
+.empty-sub{font-size:13px;max-width:320px;line-height:1.7}
+
+/* KANBAN */
+.kanban{
+  flex:1;overflow-x:auto;padding:20px 28px 28px;
+  display:flex;gap:20px;align-items:flex-start;
+}
+.col{
+  flex:0 0 300px;background:var(--surface);border-radius:var(--r2);border:1px solid var(--border);
+  display:flex;flex-direction:column;max-height:calc(100vh - 180px);
+}
+.col-header{
+  padding:16px 16px 12px;display:flex;align-items:center;gap:10px;flex-shrink:0;
+}
+.col-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.col-name{font-family:var(--font-head);font-weight:700;font-size:13px;letter-spacing:.2px;flex:1}
+.col-count{font-size:11px;color:var(--text3);background:var(--surface3);padding:2px 8px;border-radius:99px}
+.col-body{flex:1;overflow-y:auto;padding:0 12px 12px;display:flex;flex-direction:column;gap:10px}
+.col-footer{padding:8px 12px 12px;flex-shrink:0}
+
+/* TASK CARD */
+.task-card{
+  background:var(--surface2);border:1px solid var(--border);border-radius:var(--r);
+  padding:13px 14px;cursor:pointer;transition:all .18s;position:relative;
+}
+.task-card:hover{border-color:var(--border2);background:var(--surface3);transform:translateY(-2px);box-shadow:0 6px 20px rgba(0,0,0,0.35)}
+.task-card.ai-generated{border-left:3px solid var(--accent)}
+.task-title{font-weight:500;font-size:13px;line-height:1.5;margin-bottom:6px;color:var(--text)}
+.task-desc{font-size:12px;color:var(--text2);line-height:1.6;margin-bottom:10px}
+.task-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.task-cat{
+  font-size:10px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;
+  padding:2px 8px;border-radius:99px;
+}
+.task-ai-badge{
+  font-size:10px;font-weight:600;letter-spacing:.3px;
+  padding:2px 8px;border-radius:99px;
+  background:var(--accent-glow);color:var(--accent);
+  display:inline-flex;align-items:center;gap:4px;
+}
+.move-btns{display:flex;gap:4px;margin-left:auto}
+
+/* MODAL */
+.overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,0.7);backdrop-filter:blur(4px);
+  z-index:200;display:flex;align-items:center;justify-content:center;padding:20px;
+  animation:fadeIn .15s ease;
+}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.modal{
+  background:var(--surface);border:1px solid var(--border2);border-radius:var(--r3);
+  padding:28px;width:100%;max-width:520px;max-height:90vh;overflow-y:auto;
+  animation:slideUp .2s ease;box-shadow:var(--shadow);position:relative;
+}
+@keyframes slideUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+.modal-title{font-family:var(--font-head);font-size:18px;font-weight:800;margin-bottom:20px;display:flex;align-items:center;gap:10px}
+.form-group{margin-bottom:16px}
+.form-label{display:block;font-size:12px;font-weight:600;letter-spacing:.4px;text-transform:uppercase;color:var(--text3);margin-bottom:7px}
+.form-input{
+  width:100%;padding:10px 13px;background:var(--surface2);border:1px solid var(--border2);
+  border-radius:var(--r);color:var(--text);font-family:var(--font-body);font-size:13px;
+  transition:border-color .15s;outline:none;
+}
+.form-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-glow)}
+.form-input::placeholder{color:var(--text3)}
+textarea.form-input{min-height:80px;resize:vertical}
+.form-select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%239597b8' viewBox='0 0 16 16'%3E%3Cpath d='M7.247 11.14L2.451 5.658C1.885 5.013 2.345 4 3.204 4h9.592a1 1 0 0 1 .753 1.659l-4.796 5.48a1 1 0 0 1-1.506 0z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
+.modal-footer{display:flex;gap:10px;justify-content:flex-end;margin-top:20px;padding-top:16px;border-top:1px solid var(--border)}
+.close-btn{position:absolute;top:16px;right:16px;width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:var(--r);border:none;background:var(--surface2);color:var(--text2);cursor:pointer;font-size:16px;transition:all .15s}
+.close-btn:hover{background:var(--surface3);color:var(--text)}
+
+/* AI PANEL */
+.ai-panel{
+  background:linear-gradient(135deg,rgba(124,106,247,0.1),rgba(62,207,178,0.07));
+  border:1px solid rgba(124,106,247,0.35);border-radius:var(--r2);padding:16px;margin-top:8px;
+}
+.ai-panel-title{font-family:var(--font-head);font-size:12px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--accent);margin-bottom:12px;display:flex;align-items:center;gap:7px}
+.ai-task-item{
+  background:var(--surface2);border:1px solid var(--border);border-radius:var(--r);
+  padding:11px 13px;margin-bottom:8px;cursor:pointer;transition:all .15s;
+  border-left:3px solid var(--accent);
+}
+.ai-task-item:hover{border-color:var(--accent);background:var(--surface3)}
+.ai-task-item:last-child{margin-bottom:0}
+.ai-task-item-title{font-size:13px;font-weight:500;margin-bottom:3px}
+.ai-task-item-cat{font-size:10px;font-weight:600;letter-spacing:.4px;text-transform:uppercase;color:var(--accent);opacity:.8}
+.ai-task-desc{font-size:11px;color:var(--text2);margin-top:4px}
+.ai-loading{display:flex;align-items:center;gap:10px;color:var(--text2);font-size:13px;padding:16px 0}
+.spinner{width:18px;height:18px;border:2px solid var(--border2);border-top:2px solid var(--accent);border-radius:50%;animation:spin .8s linear infinite;flex-shrink:0}
+@keyframes spin{to{transform:rotate(360deg)}}
+.ai-hint{font-size:12px;color:var(--text3);margin-top:8px;text-align:center}
+.sparkle{display:inline-block;animation:sparkle 2s ease-in-out infinite}
+@keyframes sparkle{0%,100%{transform:scale(1) rotate(0deg)}50%{transform:scale(1.2) rotate(10deg)}}
+
+/* COLOR DOTS */
+.dot-purple{background:#7c6af7}
+.dot-teal{background:var(--teal)}
+.dot-amber{background:var(--amber)}
+.dot-red{background:var(--red)}
+.dot-green{background:var(--green)}
+.dot-blue{background:#60a5fa}
+.dot-pink{background:#f472b6}
+
+/* CATEGORY COLORS */
+.cat-planning{background:rgba(124,106,247,0.18);color:#a89df8}
+.cat-design{background:rgba(244,114,182,0.18);color:#f472b6}
+.cat-development{background:rgba(96,165,250,0.18);color:#60a5fa}
+.cat-marketing{background:rgba(62,207,178,0.18);color:var(--teal)}
+.cat-operations{background:rgba(245,166,35,0.18);color:var(--amber)}
+.cat-research{background:rgba(74,222,128,0.18);color:var(--green)}
+.cat-other{background:rgba(93,95,128,0.18);color:var(--text2)}
+
+/* PROGRESS BAR */
+.progress-wrap{padding:0 28px 0;display:flex;align-items:center;gap:14px;flex-shrink:0;margin-top:12px;flex-wrap:wrap}
+.progress-bar{flex:1;min-width:100px;height:4px;background:var(--surface3);border-radius:99px;overflow:hidden}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--teal));border-radius:99px;transition:width .4s ease}
+.progress-label{font-size:12px;color:var(--text3);white-space:nowrap}
+
+/* CONFIRM */
+.confirm-modal{max-width:380px}
+.confirm-text{color:var(--text2);font-size:14px;line-height:1.7}
+.confirm-name{color:var(--text);font-weight:600}
+
+/* RESPONSIVE */
+@media(max-width:680px){
+  .sidebar{width:0;position:fixed;z-index:150;height:100vh;top:0;left:0}
+  .sidebar.mobile-open{width:260px}
+  .kanban{padding:12px 14px 20px;gap:14px}
+  .col{flex:0 0 260px}
+  .content-header{padding:14px 14px 0}
+}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script>
+const {useState,useEffect,useCallback,useRef,useMemo}=React;
+
+// ─── DATA ────────────────────────────────────────────────
+const COLORS=['dot-purple','dot-teal','dot-amber','dot-red','dot-green','dot-blue','dot-pink'];
+const COLS=['todo','inprogress','done'];
+const COL_META={
+  todo:{label:'To Do',color:'#9597b8'},
+  inprogress:{label:'In Progress',color:'#7c6af7'},
+  done:{label:'Done',color:'#4ade80'},
+};
+const CAT_LIST=['Planning','Design','Development','Marketing','Operations','Research','Other'];
+
+function uid(){return Math.random().toString(36).slice(2)}
+function catClass(c){return 'cat-'+(c||'other').toLowerCase().replace(/\s+/g,'-')}
+
+const SEED_PROJECTS=[
+  {id:'p1',name:'Product Launch',color:'dot-purple',createdAt:Date.now()},
+  {id:'p2',name:'Website Redesign',color:'dot-teal',createdAt:Date.now()-1e6},
+];
+const SEED_TASKS=[
+  {id:'t1',projectId:'p1',title:'Define launch goals & KPIs',desc:'Align with stakeholders on success metrics.',status:'done',category:'Planning',ai:false},
+  {id:'t2',projectId:'p1',title:'Create landing page copy',desc:'Write hero, features, and CTA sections.',status:'inprogress',category:'Marketing',ai:false},
+  {id:'t3',projectId:'p1',title:'Set up analytics tracking',desc:'Implement GA4 and conversion events.',status:'todo',category:'Development',ai:false},
+  {id:'t4',projectId:'p2',title:'Audit current design system',desc:'Document inconsistencies in existing UI.',status:'todo',category:'Design',ai:false},
+  {id:'t5',projectId:'p2',title:'Create new component library',desc:'Build Figma components from scratch.',status:'inprogress',category:'Design',ai:false},
+];
+
+// ─── AI CALL ─────────────────────────────────────────────
+async function generateSubtasks(projectName){
+  const res=await fetch('https://api.anthropic.com/v1/messages',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({
+      model:'claude-sonnet-4-20250514',
+      max_tokens:1000,
+      messages:[{
+        role:'user',
+        content:`You are a project management assistant. Generate exactly 5 sub-tasks for the project: "${projectName}".
+Return ONLY a JSON array with no markdown, no preamble. Each object has:
+- "title": short action-oriented task name (max 8 words)
+- "description": 1-sentence detail (max 15 words)
+- "category": one of Planning, Design, Development, Marketing, Operations, Research, Other
+- "status": one of todo, inprogress, done (distribute meaningfully)
+Example format:
+[{"title":"Define target audience","description":"Research and document primary user personas for the project.","category":"Research","status":"todo"}]`
+      }]
+    })
+  });
+  const data=await res.json();
+  const text=data.content?.map(b=>b.text||'').join('');
+  const clean=text.replace(/```json|```/g,'').trim();
+  return JSON.parse(clean);
+}
+
+// ─── COMPONENTS ──────────────────────────────────────────
+function TaskCard({task,onMove,onEdit,onDelete}){
+  const prev=COLS[COLS.indexOf(task.status)-1];
+  const next=COLS[COLS.indexOf(task.status)+1];
+  return React.createElement('div',{
+    className:`task-card${task.ai?' ai-generated':''}`,
+    onClick:()=>onEdit(task)
+  },
+    React.createElement('div',{className:'task-title'},task.title),
+    task.desc&&React.createElement('div',{className:'task-desc'},task.desc),
+    React.createElement('div',{className:'task-meta'},
+      React.createElement('span',{className:`task-cat ${catClass(task.category)}`},task.category||'Other'),
+      task.ai&&React.createElement('span',{className:'task-ai-badge'},'✦ AI'),
+      React.createElement('div',{className:'move-btns',onClick:e=>e.stopPropagation()},
+        prev&&React.createElement('button',{
+          className:'btn btn-sm btn-ghost',title:'Move left',
+          onClick:e=>{e.stopPropagation();onMove(task.id,prev)}
+        },'←'),
+        next&&React.createElement('button',{
+          className:'btn btn-sm btn-ghost',title:'Move right',
+          onClick:e=>{e.stopPropagation();onMove(task.id,next)}
+        },'→'),
+        React.createElement('button',{
+          className:'btn btn-sm btn-danger',title:'Delete',
+          onClick:e=>{e.stopPropagation();onDelete(task.id)}
+        },'×')
+      )
+    )
+  );
+}
+
+function KanbanCol({col,tasks,onMove,onEditTask,onDeleteTask,onAddTask}){
+  const m=COL_META[col];
+  return React.createElement('div',{className:'col'},
+    React.createElement('div',{className:'col-header'},
+      React.createElement('div',{className:'col-dot',style:{background:m.color}}),
+      React.createElement('div',{className:'col-name'},m.label),
+      React.createElement('div',{className:'col-count'},tasks.length)
+    ),
+    React.createElement('div',{className:'col-body'},
+      tasks.map(t=>React.createElement(TaskCard,{
+        key:t.id,task:t,
+        onMove:onMove,onEdit:onEditTask,onDelete:onDeleteTask
+      }))
+    ),
+    React.createElement('div',{className:'col-footer'},
+      React.createElement('button',{
+        className:'btn btn-sm btn-ghost',style:{width:'100%',justifyContent:'center'},
+        onClick:()=>onAddTask(col)
+      },'+ Add task')
+    )
+  );
+}
+
+function TaskModal({task,onSave,onClose}){
+  const [title,setTitle]=useState(task?.title||'');
+  const [desc,setDesc]=useState(task?.desc||'');
+  const [cat,setCat]=useState(task?.category||'Planning');
+  const [status,setStatus]=useState(task?.status||'todo');
+  const isEdit=!!task?.id;
+  return React.createElement('div',{className:'overlay',onClick:e=>{if(e.target.className==='overlay')onClose()}},
+    React.createElement('div',{className:'modal'},
+      React.createElement('button',{className:'close-btn',onClick:onClose},'×'),
+      React.createElement('div',{className:'modal-title'},isEdit?'✎ Edit Task':'+ New Task'),
+      React.createElement('div',{className:'form-group'},
+        React.createElement('label',{className:'form-label'},'Task Title'),
+        React.createElement('input',{className:'form-input',value:title,onChange:e=>setTitle(e.target.value),placeholder:'What needs to be done?',autoFocus:true})
+      ),
+      React.createElement('div',{className:'form-group'},
+        React.createElement('label',{className:'form-label'},'Description'),
+        React.createElement('textarea',{className:'form-input',value:desc,onChange:e=>setDesc(e.target.value),placeholder:'Optional details...'})
+      ),
+      React.createElement('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:12}},
+        React.createElement('div',{className:'form-group',style:{marginBottom:0}},
+          React.createElement('label',{className:'form-label'},'Category'),
+          React.createElement('select',{className:'form-input form-select',value:cat,onChange:e=>setCat(e.target.value)},
+            CAT_LIST.map(c=>React.createElement('option',{key:c,value:c},c))
+          )
+        ),
+        React.createElement('div',{className:'form-group',style:{marginBottom:0}},
+          React.createElement('label',{className:'form-label'},'Status'),
+          React.createElement('select',{className:'form-input form-select',value:status,onChange:e=>setStatus(e.target.value)},
+            COLS.map(c=>React.createElement('option',{key:c,value:c},COL_META[c].label))
+          )
+        )
+      ),
+      React.createElement('div',{className:'modal-footer'},
+        React.createElement('button',{className:'btn',onClick:onClose},'Cancel'),
+        React.createElement('button',{
+          className:'btn btn-primary',
+          disabled:!title.trim(),
+          onClick:()=>title.trim()&&onSave({...(task||{}),title:title.trim(),desc:desc.trim(),category:cat,status,ai:task?.ai||false})
+        },isEdit?'Save Changes':'Create Task')
+      )
+    )
+  );
+}
+
+function ProjectModal({project,onSave,onClose}){
+  const [name,setName]=useState(project?.name||'');
+  const [color,setColor]=useState(project?.color||COLORS[0]);
+  const [aiTasks,setAiTasks]=useState([]);
+  const [aiLoading,setAiLoading]=useState(false);
+  const [aiError,setAiError]=useState('');
+  const isEdit=!!project?.id;
+
+  async function handleGenerate(){
+    if(!name.trim())return;
+    setAiLoading(true);setAiError('');setAiTasks([]);
+    try{
+      const tasks=await generateSubtasks(name.trim());
+      setAiTasks(tasks);
+    }catch(e){
+      setAiError('AI generation failed. Check your API key or try again.');
+    }finally{setAiLoading(false)}
+  }
+
+  return React.createElement('div',{className:'overlay',onClick:e=>{if(e.target.className==='overlay')onClose()}},
+    React.createElement('div',{className:'modal'},
+      React.createElement('button',{className:'close-btn',onClick:onClose},'×'),
+      React.createElement('div',{className:'modal-title'},isEdit?'✎ Edit Project':'◈ New Project'),
+      React.createElement('div',{className:'form-group'},
+        React.createElement('label',{className:'form-label'},'Project Name'),
+        React.createElement('input',{
+          className:'form-input',value:name,onChange:e=>setName(e.target.value),
+          placeholder:'e.g. Plan a Product Launch',autoFocus:true,
+          onKeyDown:e=>e.key==='Enter'&&name.trim()&&onSave({...(project||{}),name:name.trim(),color,generatedTasks:aiTasks})
+        })
+      ),
+      React.createElement('div',{className:'form-group'},
+        React.createElement('label',{className:'form-label'},'Color'),
+        React.createElement('div',{style:{display:'flex',gap:8,flexWrap:'wrap'}},
+          COLORS.map(c=>React.createElement('div',{
+            key:c,
+            className:`proj-dot ${c}`,
+            style:{
+              width:22,height:22,cursor:'pointer',border:color===c?'2px solid #fff':'2px solid transparent',
+              boxShadow:color===c?'0 0 0 2px var(--accent)':'none',borderRadius:'50%',transition:'all .15s'
+            },
+            onClick:()=>setColor(c)
+          }))
+        )
+      ),
+      !isEdit&&React.createElement('div',{className:'form-group'},
+        React.createElement('label',{className:'form-label'},React.createElement('span',{className:'sparkle'},'✦'),' AI Sub-task Generation'),
+        React.createElement('div',{style:{display:'flex',gap:8}},
+          React.createElement('button',{
+            className:'btn btn-primary',style:{flex:1,justifyContent:'center'},
+            disabled:!name.trim()||aiLoading,
+            onClick:handleGenerate
+          },aiLoading?'Generating...':'✦ Magic Generate'),
+        ),
+        React.createElement('div',{className:'ai-hint'},'Generates 5 categorized sub-tasks from your project title'),
+        aiLoading&&React.createElement('div',{className:'ai-loading'},
+          React.createElement('div',{className:'spinner'}),
+          'AI is crafting your tasks...'
+        ),
+        aiError&&React.createElement('div',{style:{color:'var(--red)',fontSize:12,marginTop:8}},aiError),
+        aiTasks.length>0&&React.createElement('div',{className:'ai-panel'},
+          React.createElement('div',{className:'ai-panel-title'},'✦ Generated Tasks — click to select all'),
+          aiTasks.map((t,i)=>React.createElement('div',{key:i,className:'ai-task-item'},
+            React.createElement('div',{className:'ai-task-item-cat'},t.category),
+            React.createElement('div',{className:'ai-task-item-title'},t.title),
+            React.createElement('div',{className:'ai-task-desc'},t.description)
+          ))
+        )
+      ),
+      React.createElement('div',{className:'modal-footer'},
+        React.createElement('button',{className:'btn',onClick:onClose},'Cancel'),
+        React.createElement('button',{
+          className:'btn btn-primary',disabled:!name.trim(),
+          onClick:()=>name.trim()&&onSave({...(project||{}),name:name.trim(),color,generatedTasks:aiTasks})
+        },isEdit?'Save Changes':'Create Project'+(aiTasks.length>0?` + ${aiTasks.length} Tasks`:''))
+      )
+    )
+  );
+}
+
+function ConfirmModal({message,name,onConfirm,onClose}){
+  return React.createElement('div',{className:'overlay',onClick:e=>{if(e.target.className==='overlay')onClose()}},
+    React.createElement('div',{className:'modal confirm-modal'},
+      React.createElement('button',{className:'close-btn',onClick:onClose},'×'),
+      React.createElement('div',{className:'modal-title',style:{color:'var(--red)'}},'⚠ Delete'),
+      React.createElement('div',{className:'confirm-text'},
+        message,' ',React.createElement('span',{className:'confirm-name'},'"',name,'"'),'? This cannot be undone.'
+      ),
+      React.createElement('div',{className:'modal-footer'},
+        React.createElement('button',{className:'btn',onClick:onClose},'Cancel'),
+        React.createElement('button',{
+          className:'btn',style:{background:'var(--red)',borderColor:'var(--red)',color:'#fff'},
+          onClick:onConfirm
+        },'Delete')
+      )
+    )
+  );
+}
+
+// ─── MAIN APP ────────────────────────────────────────────
+function App(){
+  const [projects,setProjects]=useState(SEED_PROJECTS);
+  const [tasks,setTasks]=useState(SEED_TASKS);
+  const [activeId,setActiveId]=useState('p1');
+  const [sidebarOpen,setSidebarOpen]=useState(true);
+  const [modal,setModal]=useState(null);
+  // modal types: 'new-project','edit-project','new-task','edit-task','delete-project','delete-task'
+
+  const activeProject=projects.find(p=>p.id===activeId);
+  const activeTasks=tasks.filter(t=>t.projectId===activeId);
+
+  const todoCount=activeTasks.filter(t=>t.status==='todo').length;
+  const inpCount=activeTasks.filter(t=>t.status==='inprogress').length;
+  const doneCount=activeTasks.filter(t=>t.status==='done').length;
+  const total=activeTasks.length;
+  const progress=total>0?Math.round(doneCount/total*100):0;
+
+  function saveProject({id,name,color,generatedTasks=[]}){
+    if(id){
+      setProjects(ps=>ps.map(p=>p.id===id?{...p,name,color}:p));
+    }else{
+      const nid=uid();
+      setProjects(ps=>[...ps,{id:nid,name,color,createdAt:Date.now()}]);
+      if(generatedTasks.length>0){
+        const newTasks=generatedTasks.map(t=>({
+          id:uid(),projectId:nid,
+          title:t.title,desc:t.description||'',
+          status:t.status||'todo',category:t.category||'Other',ai:true
+        }));
+        setTasks(ts=>[...ts,...newTasks]);
+      }
+      setActiveId(nid);
+    }
+    setModal(null);
+  }
+
+  function deleteProject(id){
+    setProjects(ps=>ps.filter(p=>p.id!==id));
+    setTasks(ts=>ts.filter(t=>t.projectId!==id));
+    if(activeId===id)setActiveId(projects.find(p=>p.id!==id)?.id||null);
+    setModal(null);
+  }
+
+  function saveTask({id,projectId,title,desc,category,status,ai}){
+    if(id){
+      setTasks(ts=>ts.map(t=>t.id===id?{...t,title,desc,category,status}:t));
+    }else{
+      setTasks(ts=>[...ts,{id:uid(),projectId:activeId,title,desc,category,status,ai:false}]);
+    }
+    setModal(null);
+  }
+
+  function deleteTask(id){
+    setTasks(ts=>ts.filter(t=>t.id!==id));
+    setModal(null);
+  }
+
+  function moveTask(id,newStatus){
+    setTasks(ts=>ts.map(t=>t.id===id?{...t,status:newStatus}:t));
+  }
+
+  return React.createElement('div',{className:'app'},
+    // TOPBAR
+    React.createElement('div',{className:'topbar'},
+      React.createElement('button',{className:'btn btn-sm btn-ghost',onClick:()=>setSidebarOpen(v=>!v),style:{padding:'6px 8px',fontSize:16}},'☰'),
+      React.createElement('div',{className:'logo'},'Task',React.createElement('span',null,'Orch'),'estrator'),
+      React.createElement('div',{className:'topbar-sep'}),
+      activeProject&&React.createElement('div',{style:{display:'flex',gap:8}},
+        React.createElement('button',{
+          className:'btn btn-sm',
+          onClick:()=>setModal({type:'edit-project',project:activeProject})
+        },'✎ Edit'),
+        React.createElement('button',{
+          className:'btn btn-sm',style:{color:'var(--red)',borderColor:'var(--border2)'},
+          onClick:()=>setModal({type:'delete-project',project:activeProject})
+        },'× Delete')
+      ),
+      React.createElement('button',{
+        className:'btn btn-primary btn-sm',
+        onClick:()=>setModal({type:'new-project'})
+      },'+ New Project')
+    ),
+    // MAIN
+    React.createElement('div',{className:'main'},
+      // SIDEBAR
+      React.createElement('div',{className:`sidebar${sidebarOpen?'':' collapsed'}`},
+        React.createElement('div',{className:'sidebar-inner'},
+          React.createElement('div',{className:'sidebar-header'},
+            React.createElement('div',{className:'sidebar-title'},'Projects')
+          ),
+          React.createElement('div',{className:'project-list'},
+            projects.length===0&&React.createElement('div',{style:{padding:'12px 8px',color:'var(--text3)',fontSize:12}},'No projects yet'),
+            projects.map(p=>{
+              const cnt=tasks.filter(t=>t.projectId===p.id).length;
+              return React.createElement('div',{
+                key:p.id,
+                className:`project-item${p.id===activeId?' active':''}`,
+                onClick:()=>setActiveId(p.id)
+              },
+                React.createElement('div',{className:`proj-dot ${p.color}`}),
+                React.createElement('div',{className:'proj-name',title:p.name},p.name),
+                React.createElement('div',{className:'proj-count'},cnt)
+              )
+            })
+          ),
+          React.createElement('div',{className:'sidebar-footer'},
+            React.createElement('button',{
+              className:'btn',style:{width:'100%',justifyContent:'center'},
+              onClick:()=>setModal({type:'new-project'})
+            },'+ New Project')
+          )
+        )
+      ),
+      // CONTENT
+      React.createElement('div',{className:'content'},
+        !activeProject
+          ? React.createElement('div',{className:'empty-state'},
+              React.createElement('div',{className:'empty-icon'},'◈'),
+              React.createElement('div',{className:'empty-title'},'No project selected'),
+              React.createElement('div',{className:'empty-sub'},'Create a new project to get started with your tasks.'),
+              React.createElement('button',{className:'btn btn-primary',onClick:()=>setModal({type:'new-project'})},'+ Create Project')
+            )
+          : React.createElement(React.Fragment,null,
+              React.createElement('div',{className:'content-header'},
+                React.createElement('div',{className:'content-title-wrap'},
+                  React.createElement('div',{className:'content-title'},activeProject.name),
+                  React.createElement('span',{className:'badge badge-accent'},`${total} tasks`)
+                ),
+                React.createElement('button',{
+                  className:'btn btn-sm btn-primary',
+                  onClick:()=>setModal({type:'new-task',defaultStatus:'todo'})
+                },'+ Add Task')
+              ),
+              total>0&&React.createElement('div',{className:'progress-wrap'},
+                React.createElement('div',{className:'progress-bar'},
+                  React.createElement('div',{className:'progress-fill',style:{width:progress+'%'}})
+                ),
+                React.createElement('div',{className:'progress-label'},`${progress}% complete · ${doneCount}/${total} done`)
+              ),
+              React.createElement('div',{className:'kanban'},
+                COLS.map(col=>React.createElement(KanbanCol,{
+                  key:col,col,
+                  tasks:activeTasks.filter(t=>t.status===col),
+                  onMove:moveTask,
+                  onEditTask:t=>setModal({type:'edit-task',task:t}),
+                  onDeleteTask:id=>setModal({type:'delete-task',id}),
+                  onAddTask:status=>setModal({type:'new-task',defaultStatus:status})
+                }))
+              )
+            )
+      )
+    ),
+    // MODALS
+    modal?.type==='new-project'&&React.createElement(ProjectModal,{
+      onSave:saveProject,onClose:()=>setModal(null)
+    }),
+    modal?.type==='edit-project'&&React.createElement(ProjectModal,{
+      project:modal.project,onSave:saveProject,onClose:()=>setModal(null)
+    }),
+    modal?.type==='new-task'&&React.createElement(TaskModal,{
+      task:{status:modal.defaultStatus||'todo'},
+      onSave:saveTask,onClose:()=>setModal(null)
+    }),
+    modal?.type==='edit-task'&&React.createElement(TaskModal,{
+      task:modal.task,onSave:saveTask,onClose:()=>setModal(null)
+    }),
+    modal?.type==='delete-project'&&React.createElement(ConfirmModal,{
+      message:'Are you sure you want to delete the project',
+      name:modal.project.name,
+      onConfirm:()=>deleteProject(modal.project.id),
+      onClose:()=>setModal(null)
+    }),
+    modal?.type==='delete-task'&&React.createElement(ConfirmModal,{
+      message:'Are you sure you want to delete the task',
+      name:tasks.find(t=>t.id===modal.id)?.title||'this task',
+      onConfirm:()=>deleteTask(modal.id),
+      onClose:()=>setModal(null)
+    })
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(App));
+</script>
+</body>
+</html>
